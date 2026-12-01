@@ -1,0 +1,220 @@
+---
+// Видеоотзыв клиента: ролик с субтитрами, переходы к темам, цитата и весь отзыв текстом.
+// Сам ролик собирает scripts/review-video.mjs.
+import { VIDEO_REVIEW as r } from '../data/insales';
+import { href } from '../lib/urls';
+import { reviewTranscript, clock } from '../lib/review';
+import { glue } from '../lib/typograph.mjs';
+
+const parts = reviewTranscript();
+---
+
+<div class="review-grid">
+  <div class="media">
+    <div class="player" data-player>
+      <!-- Имя плеера — заголовок и автор отзыва: без него читалка объявляет просто «видео» -->
+      <video
+        aria-labelledby="t-review review-who"
+        controls
+        playsinline
+        preload="none"
+        width="1280"
+        height="720"
+        poster={href(r.poster)}
+      >
+        <source src={href(r.src)} type="video/mp4" />
+        <track kind="captions" srclang="ru" label="Русский" src={href(r.captions)} default />
+      </video>
+      <!-- До первого запуска вместо системной панели одна понятная кнопка; без скриптов остаётся панель -->
+      <button type="button" class="play" data-play hidden>
+        <svg viewBox="0 0 10 12" width="10" height="12" aria-hidden="true" focusable="false"><path d="M0 0l10 6-10 6z" fill="currentColor" /></svg><span class="say">Смотреть отзыв</span> <span class="num">{r.length}</span>
+      </button>
+    </div>
+    <!-- Без скриптов переходы не работают, поэтому кнопки появляются только вместе с ними -->
+    <div class="chapters" role="group" aria-label="Перейти к месту в видео" data-chapters hidden>
+      {r.chapters.map((c) => (
+        <button type="button" data-t={c.t}>{c.label} <span class="num">{clock(c.t)}</span></button>
+      ))}
+    </div>
+  </div>
+  <figure class="quote">
+    <blockquote>«{glue(r.quote)}»</blockquote>
+    <figcaption>
+      <b id="review-who">{r.who}</b>
+      <span><span>{r.project}</span><a href={r.url} target="_blank" rel="noopener">wizzu.ru <span aria-hidden="true">↗</span><span class="visually-hidden">, откроется в новой вкладке</span></a></span>
+    </figcaption>
+  </figure>
+</div>
+<details class="transcript">
+  <summary>Весь отзыв текстом</summary>
+  <div class="text">
+    <p class="asked">Вопрос: {glue(r.question)}</p>
+    {parts.map((p) => <p><b>{p.label}.</b> {glue(p.text)}</p>)}
+  </div>
+</details>
+
+<script>
+  // Цели Метрики: запустили отзыв и досмотрели до конца
+  const goal = (name: string) => (window as any).emiGoal?.(name, { page: location.pathname });
+
+  for (const player of document.querySelectorAll<HTMLElement>('[data-player]')) {
+    const video = player.querySelector('video');
+    const button = player.querySelector<HTMLButtonElement>('[data-play]');
+    if (!video || !button) continue;
+    const start = () => { video.play().catch(() => {}); };
+    video.controls = false;
+    button.hidden = false;
+    button.addEventListener('click', start);
+    video.addEventListener('click', () => { if (!video.controls) start(); });
+    video.addEventListener('play', () => {
+      const hadFocus = document.activeElement === button;
+      video.controls = true;
+      button.hidden = true;
+      if (hadFocus) video.focus({ preventScroll: true });
+      goal('review-play');
+    }, { once: true });
+    video.addEventListener('ended', () => goal('review-done'), { once: true });
+  }
+
+  for (const group of document.querySelectorAll<HTMLElement>('[data-chapters]')) {
+    const video = group.parentElement?.querySelector('video');
+    if (!video) continue;
+    const buttons = [...group.querySelectorAll<HTMLButtonElement>('button[data-t]')];
+    const mark = (time: number) => {
+      const here = buttons.filter((b) => Number(b.dataset.t) <= time + 0.05).pop();
+      buttons.forEach((b) => {
+        if (b === here) b.setAttribute('aria-current', 'true');
+        else b.removeAttribute('aria-current');
+      });
+    };
+    buttons.forEach((b) => b.addEventListener('click', () => {
+      const t = Number(b.dataset.t);
+      const jump = () => { video.currentTime = t; };
+      // До первой загрузки (preload="none") время ставится, когда станет известна длина ролика
+      if (video.readyState) jump();
+      else video.addEventListener('loadedmetadata', jump, { once: true });
+      mark(t);
+      video.play().catch(() => {});
+    }));
+    video.addEventListener('timeupdate', () => { if (video.readyState && !video.seeking) mark(video.currentTime); });
+    group.hidden = false;
+  }
+</script>
+
+<style>
+  .review-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: center; }
+  .media { display: flex; flex-direction: column; gap: 12px; }
+  .player { position: relative; }
+  .play {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 10px 18px;
+    border: 1px solid transparent; /* виден в режиме высокой контрастности */
+    border-radius: var(--radius-btn);
+    background: var(--teal-btn);
+    color: var(--on-teal);
+    box-shadow: var(--shadow-pop);
+    font: inherit;
+    font-size: var(--fs-ui);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--hover);
+  }
+  .play[hidden] { display: none; }
+  .play .num { font-weight: 400; }
+  .play:active { transform: scale(var(--press-scale)); background: var(--teal-btn-hover); }
+  @media (hover: hover) and (pointer: fine) { .play:hover, .player:has(video:hover) .play { background: var(--teal-btn-hover); } }
+  .play:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
+  .player video:not([controls]) { cursor: pointer; }
+  video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius-sm); background: var(--well); }
+  .chapters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chapters[hidden] { display: none; }
+  .chapters button {
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
+    background: var(--well);
+    color: var(--teal-text);
+    font: inherit;
+    font-size: var(--fs-ui);
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--hover), border-color var(--hover);
+  }
+  .chapters button span { margin-left: 4px; font-weight: 400; color: var(--ink-2); }
+  .chapters button[aria-current] { border-color: var(--teal); }
+  .chapters button:active { transform: scale(var(--press-scale)); background: var(--hair); }
+  @media (hover: hover) and (pointer: fine) { .chapters button:hover { background: var(--hair); } }
+  .chapters button:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
+  @media (forced-colors: active) { .chapters button[aria-current]:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -4px; } }
+  .quote { margin: 0; display: flex; flex-direction: column; gap: 14px; }
+  .quote blockquote { margin: 0; font-size: clamp(18px, 2vw, 21px); line-height: 1.45; text-wrap: pretty; }
+  .quote figcaption { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; padding-top: 14px; border-top: 1px solid var(--hair); font-size: 14px; color: var(--ink-2); }
+  .quote figcaption b { font-size: 16px; color: var(--ink); }
+  /* Ссылка на сайт под отзывом: зона нажатия 44 px, строка не сдвигается */
+  .quote figcaption > span { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+  .quote figcaption a { display: inline-block; padding-block: 13px; margin-block: -13px; }
+  /* Раскрывающаяся строка — как в «Частых вопросах» */
+  .transcript { border-top: 1px solid var(--hair); margin-bottom: -14px; }
+  summary {
+    list-style: none;
+    cursor: pointer;
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 14px 32px 14px 0;
+    font-weight: 600;
+    line-height: 1.35;
+    transition: color var(--hover);
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::after {
+    content: '';
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    margin-top: -6px;
+    border-right: 2px solid var(--ink-3);
+    border-bottom: 2px solid var(--ink-3);
+    transform: rotate(45deg);
+    transition: transform var(--fade-in), border-color var(--hover);
+  }
+  details[open] summary { color: var(--teal-text); }
+  details[open] summary::after { transform: translateY(4px) rotate(-135deg); border-color: var(--teal); }
+  .text { max-width: 68ch; padding: 2px 0 16px; display: flex; flex-direction: column; gap: 12px; color: var(--ink-2); animation: ui-fade-in var(--fade-in); }
+  .text p { margin: 0; text-wrap: pretty; }
+  .text b { color: var(--ink); font-weight: 600; }
+  .asked { font-weight: 600; color: var(--ink); }
+  @media (hover: hover) and (pointer: fine) {
+    summary:hover { color: var(--teal-text); }
+    summary:hover::after { border-color: var(--teal); }
+  }
+  summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
+  @media (max-width: 760px) {
+    .review-grid { grid-template-columns: 1fr; }
+  }
+  /* Телефон: переходы — три равные кнопки в ряд, время под названием */
+  @media (max-width: 640px) {
+    .chapters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .chapters[hidden] { display: none; }
+    .chapters button { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px 2px; border-radius: var(--radius-btn); line-height: 1.3; }
+    .chapters button span { margin-left: 0; }
+  }
+  /* На маленьком кадре надпись на кнопке закрывала бы лицо — остаются стрелка и длина; имя кнопки читалка слышит целиком */
+  @media (max-width: 480px) {
+    .play { left: 8px; bottom: 8px; padding-inline: 14px; }
+    .say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  }
+</style>

@@ -191,7 +191,8 @@ export const PROOF_LINKS = [
 ];
 
 // Видеоотзыв клиента: Wizzu — сервис доставки продуктов на inSales (созвон обратной связи 02.09).
-// Фрагмент 04:36–05:55 полной записи; субтитры — public/video/review-wizzu.vtt.
+// Фрагмент 04:46–05:58 полной записи без длинных пауз; собирает scripts/review-video.mjs,
+// субтитры — public/video/review-wizzu.vtt (из них же берётся текст отзыва на странице).
 export const VIDEO_REVIEW = {
   src: 'video/review-wizzu.mp4',
   poster: 'video/review-wizzu.jpg',
@@ -199,5 +200,15 @@ export const VIDEO_REVIEW = {
   who: 'Ислам, Wizzu',
   project: 'Сервис доставки продуктов на inSales',
   url: 'https://wizzu.ru/',
+  question: 'Как вы узнали о нас и почему выбрали?',
+  uploaded: '2026-10-23T11:09:00+03:00',
+  duration: 'PT1M5S',
+  length: '1:05',
+  // Секунды готового ролика — начало темы
+  chapters: [
+    { t: 0, label: 'Как нашёл' },
+    { t: 9.8, label: 'Почему мы' },
+    { t: 39.8, label: 'Про цену' },
+  ],
   quote: 'Узнал о вас в разделе партнёров inSales. Выбрал не только по цене — по отзывчивости: вы откликнулись с контрпредложением, с решением моей задачи.',
 };
