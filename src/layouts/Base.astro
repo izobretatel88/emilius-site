@@ -101,6 +101,13 @@ const ymId = preview ? 0 : Number(process.env.YM_ID) || 0;
     {devBuild && !hasSiteNav && !customNav && <a class="dev-badge" href="/emilius-site/">черновик · ветка dev</a>}
     {hasSiteNav && <SiteNav />}
     <slot />
+    {devBuild && (
+      <Fragment>
+        {/* Тест виджета B24U (b24u.ru) — только на черновике /dev/, в main и на боевой адрес не попадает */}
+        <script is:inline>addEventListener('click',function(e){var b=window.B24U=window.B24U||{_q:[]};b._q&&b._q.push(['_early',[e.target.tagName,Date.now()]])},true)</script>
+        <script is:inline src="https://i.b24u.ru/vne-school.ru" async crossorigin="anonymous"></script>
+      </Fragment>
+    )}
     <script is:inline>
       // Цель ссылки — первый <main> страницы; id и фокус даём ему здесь, чтобы не размечать каждую страницу
       (function () {

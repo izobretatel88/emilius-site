@@ -5,7 +5,9 @@ import Base from '../layouts/Base.astro';
 import Footer from './Footer.astro';
 import Breadcrumbs from './Breadcrumbs.astro';
 import LinkList from './LinkList.astro';
+import VideoReview from './VideoReview.astro';
 import { glue } from '../lib/typograph.mjs';
+import { href as asset } from '../lib/urls';
 import { getPosts } from '../lib/blog';
 import { LINKS } from '../data/site';
 import {
@@ -59,6 +61,17 @@ const jsonLd = [
     areaServed: { '@type': 'Country', name: 'Россия' },
     provider: { '@type': 'Organization', name: 'Эмилиус Эдженси', alternateName: 'Emilius Agency', url: new URL(base, Astro.site).href },
     offers: { '@type': 'Offer', priceCurrency: 'RUB', price: minPrice, url: pageUrl },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'VideoObject',
+    name: `Отзыв клиента: ${VIDEO_REVIEW.who}`,
+    description: VIDEO_REVIEW.quote,
+    thumbnailUrl: new URL(asset(VIDEO_REVIEW.poster), Astro.site).href,
+    contentUrl: new URL(asset(VIDEO_REVIEW.src), Astro.site).href,
+    uploadDate: VIDEO_REVIEW.uploaded,
+    duration: VIDEO_REVIEW.duration,
+    inLanguage: 'ru',
   },
   {
     '@context': 'https://schema.org',
@@ -240,28 +253,7 @@ const questions = Object.entries(QUICK_QUESTIONS).map(([name, [label, opts]]) =>
     <!-- Видеоотзыв: как клиент нашёл нас и почему выбрал -->
     <section class="card block review" aria-labelledby="t-review">
       <h2 id="t-review">Отзыв клиента</h2>
-      <div class="review-grid">
-        <!-- Имя плеера — заголовок и автор отзыва: без него читалка объявляет просто «видео» -->
-        <video
-          aria-labelledby="t-review review-who"
-          controls
-          playsinline
-          preload="none"
-          width="640"
-          height="362"
-          poster={`${base}${base.endsWith('/') ? '' : '/'}${VIDEO_REVIEW.poster}`}
-        >
-          <source src={`${base}${base.endsWith('/') ? '' : '/'}${VIDEO_REVIEW.src}`} type="video/mp4" />
-          <track kind="captions" srclang="ru" label="Русский" src={`${base}${base.endsWith('/') ? '' : '/'}${VIDEO_REVIEW.captions}`} default />
-        </video>
-        <figure class="quote">
-          <blockquote>«{VIDEO_REVIEW.quote}»</blockquote>
-          <figcaption>
-            <b id="review-who">{VIDEO_REVIEW.who}</b>
-            <span><span>{VIDEO_REVIEW.project}</span><a href={VIDEO_REVIEW.url} target="_blank" rel="noopener">wizzu.ru <span aria-hidden="true">↗</span><span class="visually-hidden">, откроется в новой вкладке</span></a></span>
-          </figcaption>
-        </figure>
-      </div>
+      <VideoReview />
     </section>
 
     <section class="block plain" aria-labelledby="t-plans">
@@ -847,15 +839,6 @@ const questions = Object.entries(QUICK_QUESTIONS).map(([name, [label, opts]]) =>
   .proof { font-size: 14px; color: var(--ink-3); line-height: 1.7; display: flex; flex-wrap: wrap; column-gap: 24px; }
   @media (hover: hover) and (pointer: fine) { .proof a:hover { text-underline-offset: 3px; } }
   .proof a { font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; }
-  .review-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: center; }
-  .review video { display: block; width: 100%; height: auto; aspect-ratio: 640 / 362; border-radius: var(--radius-sm); background: var(--well); }
-  .quote { margin: 0; display: flex; flex-direction: column; gap: 14px; }
-  .quote blockquote { margin: 0; font-size: clamp(18px, 2vw, 21px); line-height: 1.45; }
-  .quote figcaption { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; padding-top: 14px; border-top: 1px solid var(--hair); font-size: 14px; color: var(--ink-2); }
-  .quote figcaption b { font-size: 16px; color: var(--ink); }
-  /* Ссылка на сайт под отзывом: зона нажатия 44 px, строка не сдвигается */
-  .quote figcaption > span { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
-  .quote figcaption a { display: inline-block; padding-block: 13px; margin-block: -13px; }
   .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   .plan { padding: 24px; display: flex; flex-direction: column; gap: 8px; }
   /* В три колонки строки карточек общие: подпись, срок с линией и список начинаются на одной высоте */
@@ -1143,7 +1126,7 @@ const questions = Object.entries(QUICK_QUESTIONS).map(([name, [label, opts]]) =>
       object-fit: cover;
       object-position: top center;
     }
-    .plans, .shops, .review-grid, .case-top { grid-template-columns: 1fr; }
+    .plans, .shops, .case-top { grid-template-columns: 1fr; }
     .case-shot img { height: auto; }
     .who { min-height: 0; }
   }

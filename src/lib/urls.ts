@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 // Снимки и видео галереи переснимают под тем же именем, а браузер и GitHub Pages держат старый файл в кэше.
 // К их адресу добавляем метку из содержимого файла: пересняли — адрес новый, все сразу видят новую версию.
-const VERSIONED = /^(cases|video)\/gallery\//;
+const VERSIONED = /^((cases|video)\/gallery\/|video\/review-)/;
 const versions = new Map<string, string>();
 const version = (path: string) => {
   if (!versions.has(path)) {
