@@ -16,6 +16,10 @@ export const LINKS = {
 export const EMI_WIDGET_SRC =
   'https://app.millis.ai/agents/embedded?id=-Or5e2l2n8R7drrR-yId&k=fEG4QMFDR2LxTbNwFA0ZLKGvNENPTmcC&c=eJxlj8FKAzEURX8lRAodmBknxaKdLv0NN5nJmxhMk5JkrFgK0nXBhV%2Fgwr10o6t%2BQ%2BaPfLGFIj4eWZybe7lvTYMKGjyt17S1xkAblJG0pvE97ofX%2BDXsyrKkOVVCQ8Jv8RD38TC8xO9hO%2BxQcb0xJ88HSp%2FDNkl0gx5M%2FJ8ceKPB1cIGf87trusVf4TOusWfSOQL1RZec3%2BfIps%2BBGtuPcbShrcP0tneiEItuISaaGWAu0I6LhSYMGZsKkDmxMlmzCoym6W9JKyqRtmRHtEvvZmMsmx%2BZxrrBPYjbPlEvNVKpI98PJlOc3J%2BqnJylc2xa6p87HPR%2Fg6yc7OEu9Og4NUzXstYldPguPGtU8tA645rD3g2SGUNWqAvVuAD3fwA9FqQoQ%3D%3D';
 
+// Текстовая Эми: служба агентства на SpaceWeb (DeepSeek + факты сайта), заявки — в CRM «Лиды».
+// Принимает запросы только со страниц emilius.agency и превью izobretatel88.github.io.
+export const EMI_CHAT_API = 'https://mcp.emilius.agency/emi-chat/api';
+
 // Итерация: 52 дня (52 деления колеса), 4 этапа по 13 дней. Порядок важен — это логика колеса.
 export const SECTORS = [
   { id: 'custdev', name: 'касдев', from: 1, to: 13, c1: '#b0703c', c2: '#7a5a3a', pastel: '#fff1e8', text: 'Исследуем клиентов и находим настоящую проблему' },

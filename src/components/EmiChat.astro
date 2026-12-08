@@ -1,0 +1,308 @@
+---
+// Текстовая «Эми»: та же Эми, что голосом, но письменно. Отвечает служба агентства
+// (growth_bot/deploy/emi_chat_service.py, DeepSeek с фактами сайта), заявка уходит в CRM «Лиды».
+import { EMI_CHAT_API, LINKS } from '../data/site';
+---
+
+<button class="emi-text-open" type="button" data-emi-open>Написать текстом</button>
+
+<dialog class="emi-chat" aria-labelledby="emi-chat-title" data-emi-chat data-api={EMI_CHAT_API}>
+  <header class="emi-head">
+    <h2 id="emi-chat-title">🤖 Эми</h2>
+    <p class="emi-sub">ИИ-консультант Emilius. Отвечает по фактам с сайта, цены — только опубликованные.</p>
+    <button class="emi-close" type="button" data-emi-close aria-label="Закрыть чат">×</button>
+  </header>
+
+  <div class="emi-log" data-emi-log role="log" aria-live="polite">
+    <p class="msg bot">Здравствуйте! Расскажите, что за бизнес и что нужно сделать, — подскажу, сколько это стоит и с чего начать.</p>
+  </div>
+
+  <form class="emi-ask" data-emi-ask>
+    <label class="visually-hidden" for="emi-input">Ваш вопрос Эми</label>
+    <textarea id="emi-input" name="q" rows="2" maxlength="1000" placeholder="Например: сколько стоит магазин на inSales?" required></textarea>
+    <button class="emi-send" type="submit">Отправить</button>
+  </form>
+
+  <form class="emi-lead" data-emi-lead hidden>
+    <p class="emi-lead-title">Оставьте контакт — команда напишет сама</p>
+    <label class="visually-hidden" for="emi-contact">Телефон, Telegram или почта</label>
+    <input id="emi-contact" name="contact" type="text" maxlength="200" autocomplete="tel" placeholder="Телефон, @telegram или почта" required>
+    <button class="emi-send" type="submit">Отправить заявку</button>
+    <p class="emi-note">Переписка уйдёт команде вместе с контактом.</p>
+  </form>
+
+  <div class="emi-foot">
+    <button class="emi-link" type="button" data-emi-lead-open>Оставить контакт</button>
+    <a class="emi-link" href={LINKS.direct} target="_blank" rel="noopener">Написать человеку в Telegram<span class="visually-hidden">, откроется в новой вкладке</span></a>
+  </div>
+</dialog>
+
+<script>
+  type Msg = { role: 'user' | 'assistant'; content: string };
+  const dialog = document.querySelector<HTMLDialogElement>('[data-emi-chat]');
+  const open = document.querySelector<HTMLButtonElement>('[data-emi-open]');
+  if (dialog && open) {
+    const api = dialog.dataset.api!;
+    const log = dialog.querySelector<HTMLElement>('[data-emi-log]')!;
+    const ask = dialog.querySelector<HTMLFormElement>('[data-emi-ask]')!;
+    const input = ask.querySelector('textarea')!;
+    const lead = dialog.querySelector<HTMLFormElement>('[data-emi-lead]')!;
+    const leadOpen = dialog.querySelector<HTMLButtonElement>('[data-emi-lead-open]')!;
+    const history: Msg[] = [];
+    const goal = (name: string) => (window as any).emiGoal?.(name);
+    let busy = false;
+
+    const say = (role: 'bot' | 'user' | 'note', text: string) => {
+      const p = document.createElement('p');
+      p.className = `msg ${role}`;
+      p.textContent = text;
+      log.append(p);
+      log.scrollTop = log.scrollHeight;
+      return p;
+    };
+    const post = async (path: string, body: unknown) => {
+      const res = await fetch(api + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      return res.json();
+    };
+    const showLead = () => {
+      lead.hidden = false;
+      leadOpen.hidden = true;
+      lead.querySelector('input')!.focus();
+    };
+
+    open.addEventListener('click', () => {
+      dialog.showModal();
+      input.focus();
+      goal('emi-text-open');
+    });
+    dialog.querySelector('[data-emi-close]')!.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
+    leadOpen.addEventListener('click', showLead);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask.requestSubmit(); }
+    });
+
+    ask.addEventListener('submit', async e => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text || busy) return;
+      busy = true;
+      say('user', text);
+      input.value = '';
+      history.push({ role: 'user', content: text });
+      const typing = say('note', 'Эми печатает…');
+      try {
+        const data = await post('/reply', { messages: history.slice(-12) });
+        typing.remove();
+        say('bot', data.reply);
+        history.push({ role: 'assistant', content: data.reply });
+        if (data.limited || data.unavailable) showLead();
+        if (history.length === 2) goal('emi-text-ask');
+      } catch {
+        typing.remove();
+        history.pop();
+        input.value = text;
+        say('note', 'Сообщение не дошло — проверьте интернет и отправьте ещё раз. Или оставьте контакт ниже.');
+        leadOpen.hidden = false;
+      } finally {
+        busy = false;
+        input.focus();
+      }
+    });
+
+    lead.addEventListener('submit', async e => {
+      e.preventDefault();
+      const field = lead.querySelector('input')!;
+      const contact = field.value.trim();
+      if (contact.length < 3) return;
+      const button = lead.querySelector('button')!;
+      button.disabled = true;
+      const firstAsk = history.find(m => m.role === 'user')?.content;
+      try {
+        await post('/lead', { contact, text: firstAsk || 'Заявка из текстового чата Эми', transcript: history });
+        lead.hidden = true;
+        say('bot', 'Спасибо! Заявка у команды — напишем вам в рабочее время, обычно в тот же день.');
+        goal('emi-text-lead');
+      } catch {
+        say('note', 'Заявка не отправилась. Напишите нам в Telegram — ссылка ниже, мы на связи.');
+        button.disabled = false;
+      }
+    });
+  }
+</script>
+
+<style>
+  .emi-text-open {
+    font: inherit;
+    font-size: 13px;
+    color: var(--teal-text);
+    background: none;
+    border: 0;
+    min-height: 44px;
+    padding: 8px 0;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .emi-chat {
+    width: min(440px, calc(100vw - 24px));
+    height: min(620px, calc(100dvh - 24px));
+    padding: 0;
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-card);
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: var(--shadow-pop);
+  }
+  .emi-chat[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .emi-chat::backdrop {
+    background: var(--viewer-backdrop);
+  }
+  .emi-head {
+    position: relative;
+    padding: 16px 52px 12px 18px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .emi-head h2 {
+    font-size: var(--fs-h3);
+    margin: 0;
+  }
+  .emi-sub {
+    margin: 4px 0 0;
+    font-size: var(--fs-small);
+    line-height: 1.3;
+    color: var(--ink-2);
+  }
+  .emi-close {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 44px;
+    height: 44px;
+    font-size: 26px;
+    line-height: 1;
+    color: var(--ink-2);
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .emi-log {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .msg {
+    margin: 0;
+    max-width: 88%;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-ui);
+    line-height: 1.4;
+    white-space: pre-wrap;
+  }
+  .msg.bot {
+    align-self: flex-start;
+    background: var(--well);
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: var(--teal-soft);
+  }
+  .msg.note {
+    align-self: center;
+    max-width: 100%;
+    padding: 4px 0;
+    font-size: var(--fs-small);
+    color: var(--ink-2);
+    text-align: center;
+  }
+  .emi-ask,
+  .emi-lead {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 18px 4px;
+    border-top: 1px solid var(--hair);
+  }
+  .emi-ask textarea,
+  .emi-lead input {
+    flex: 1 1 200px;
+    min-height: 44px;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 16px; /* меньше 16 px — iPhone приближает страницу при фокусе */
+    color: var(--ink);
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-sm);
+    resize: none;
+  }
+  .emi-send {
+    min-height: 44px;
+    padding: 0 16px;
+    font: inherit;
+    font-weight: 600;
+    color: var(--on-teal);
+    background: var(--teal-btn);
+    border: 0;
+    border-radius: var(--radius-btn);
+    cursor: pointer;
+    transition: background-color var(--hover);
+  }
+  .emi-send:disabled {
+    cursor: progress;
+    opacity: 0.6;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .emi-send:hover {
+      background: var(--teal-btn-hover);
+    }
+  }
+  .emi-lead-title,
+  .emi-note {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: var(--fs-small);
+    color: var(--ink-2);
+  }
+  .emi-lead-title {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .emi-lead[hidden],
+  .emi-link[hidden] {
+    display: none;
+  }
+  .emi-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 16px;
+    padding: 0 18px 8px;
+  }
+  .emi-link {
+    font: inherit;
+    font-size: 13px;
+    color: var(--teal-text);
+    background: none;
+    border: 0;
+    min-height: 44px;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+  }
+</style>
