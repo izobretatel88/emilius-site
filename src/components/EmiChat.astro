@@ -51,6 +51,7 @@ import { EMI_CHAT_API, LINKS } from '../data/site';
     const history: Msg[] = [];
     const goal = (name: string) => (window as any).emiGoal?.(name);
     let busy = false;
+    let sent = false;
 
     const say = (role: 'bot' | 'user' | 'note', text: string) => {
       const p = document.createElement('p');
@@ -70,6 +71,7 @@ import { EMI_CHAT_API, LINKS } from '../data/site';
       return res.json();
     };
     const showLead = () => {
+      if (sent) return;
       lead.hidden = false;
       leadOpen.hidden = true;
       lead.querySelector('input')!.focus();
@@ -107,8 +109,8 @@ import { EMI_CHAT_API, LINKS } from '../data/site';
         typing.remove();
         history.pop();
         input.value = text;
-        say('note', 'Сообщение не дошло — проверьте интернет и отправьте ещё раз. Или оставьте контакт ниже.');
-        leadOpen.hidden = false;
+        say('note', 'Сообщение не дошло — проверьте интернет и отправьте ещё раз.' + (sent ? '' : ' Или оставьте контакт ниже.'));
+        leadOpen.hidden = sent || !lead.hidden;
       } finally {
         busy = false;
         input.focus();
@@ -122,10 +124,14 @@ import { EMI_CHAT_API, LINKS } from '../data/site';
       if (contact.length < 3) return;
       const button = lead.querySelector('button')!;
       button.disabled = true;
-      const firstAsk = history.find(m => m.role === 'user')?.content;
+      const firstAsk = history.find(m => m.role === 'user')?.content.slice(0, 300);
+      // Служба берёт 12 последних реплик по 500 знаков и отклоняет запросы больше 32 КБ.
+      const transcript = history.slice(-12).map(m => ({ ...m, content: m.content.slice(0, 500) }));
       try {
-        await post('/lead', { contact, text: firstAsk || 'Заявка из текстового чата Эми', transcript: history });
+        await post('/lead', { contact, text: firstAsk || 'Заявка из текстового чата Эми', transcript });
+        sent = true;
         lead.hidden = true;
+        leadOpen.hidden = true;
         say('bot', 'Спасибо! Заявка у команды — напишем вам в рабочее время, обычно в тот же день.');
         goal('emi-text-lead');
       } catch {
